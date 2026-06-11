@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tutoriel Complet - Apache Hive & HDFS</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* Animation du fond d'écran (Clair et moderne) */
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.75);
+            --glass-border: rgba(255, 255, 255, 0.5);
+            --text-main: #1f2937;
+            --accent: #2563eb;
+            --terminal-1: #4f46e5; /* Couleur pour Hive */
+            --terminal-2: #ea580c; /* Couleur pour NameNode */
+            --code-bg: #111827;
+            --code-color: #10b981;
+            
+            /* Couleurs du Menu Latéral (Dark style) */
+            --sidebar-bg: #111827;
+            --sidebar-hover: #1f2937;
+            --sidebar-text: #9ca3af;
+            --sidebar-active: #ffffff;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: var(--text-main);
+            background: linear-gradient(-45deg, #e0eafc, #cfdef3, #e2e2e2, #fdfbfb);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            line-height: 1.6;
+        }
+
+        /* MENU LATÉRAL RÉTRACTABLE */
+        .sidebar {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            height: fit-content;
+            max-height: calc(100vh - 40px);
+            width: 80px; 
+            background: var(--sidebar-bg);
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            padding-top: 20px;
+        }
+
+        .sidebar:hover { width: 280px; }
+
+        .sidebar-header {
+            display: flex;
+            align-items: center;
+            padding: 0 25px;
+            margin-bottom: 30px;
+            color: white;
+            white-space: nowrap;
+        }
+
+        .sidebar-header i { font-size: 1.5rem; color: #3b82f6; min-width: 30px; }
+        .sidebar-header span { font-size: 1.2rem; font-weight: bold; margin-left: 15px; opacity: 0; transition: opacity 0.3s; }
+        .sidebar:hover .sidebar-header span { opacity: 1; }
+
+        .sidebar ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+        .sidebar a { display: flex; align-items: center; padding: 15px 25px; color: var(--sidebar-text); text-decoration: none; font-weight: 500; white-space: nowrap; transition: all 0.3s ease; }
+        .sidebar a i { font-size: 1.2rem; min-width: 30px; text-align: center; }
+        .sidebar a .menu-text { margin-left: 15px; opacity: 0; transition: opacity 0.3s, transform 0.3s; transform: translateX(-10px); }
+        .sidebar:hover a .menu-text { opacity: 1; transform: translateX(0); }
+        .sidebar a:hover { background: var(--sidebar-hover); color: var(--sidebar-active); border-left: 4px solid #3b82f6; }
+
+        /* CONTENU PRINCIPAL */
+        .main-content {
+            margin-left: 120px;
+            padding: 40px;
+            max-width: 1000px;
+            transition: margin-left 0.4s;
+        }
+
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 15px;
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+            padding: 35px;
+            margin-bottom: 30px;
+        }
+
+        h1 { font-size: 2.5rem; color: #111; margin-top: 0; border-bottom: 2px solid var(--accent); padding-bottom: 10px; text-align: center;}
+        h2 { color: var(--accent); display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #e5e7eb; padding-bottom: 10px; margin-top: 0; }
+        h3 { color: #374151; margin-top: 25px; }
+
+        .github-btn {
+            display: inline-flex; align-items: center; gap: 10px; background: #24292e; color: white; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: bold; transition: transform 0.2s;
+        }
+        .github-btn:hover { transform: translateY(-2px); }
+
+        /* BLOCS DE CODE & TERMINAUX */
+        .term-badge {
+            display: inline-block; padding: 4px 10px; border-radius: 6px 6px 0 0; color: white; font-weight: bold; font-size: 0.85rem; margin-bottom: -5px; position: relative; z-index: 10;
+        }
+        .term-hive { background-color: var(--terminal-1); }
+        .term-namenode { background-color: var(--terminal-2); }
+        .term-pc { background-color: #374151; }
+
+        .code-container { position: relative; margin: 0 0 20px 0; }
+        
+        pre {
+            background: var(--code-bg); color: var(--code-color); padding: 20px; border-radius: 0 8px 8px 8px; overflow-x: auto; font-family: 'Courier New', Courier, monospace; margin: 0; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .copy-btn {
+            position: absolute; top: 10px; right: 10px; background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; transition: background 0.3s;
+        }
+        .copy-btn:hover { background: rgba(255,255,255,0.3); }
+
+        /* ALERTES & GRILLES */
+        .summary-list { background: rgba(59, 130, 246, 0.1); padding: 20px 20px 20px 40px; border-radius: 10px; border-left: 5px solid var(--accent); }
+        
+        .verification-box {
+            background: rgba(16, 185, 129, 0.1);
+            border-left: 5px solid #10b981;
+            padding: 12px 15px;
+            border-radius: 0 8px 8px 0;
+            margin-top: -10px;
+            margin-bottom: 20px;
+            font-size: 0.95rem;
+            color: #065f46;
+        }
+
+        .two-terminals-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 20px 0;
+        }
+        .term-box { background: rgba(255,255,255,0.8); padding: 20px; border-radius: 12px; border: 1px solid #e5e7eb; }
+        .term-box h4 { margin-top: 0; text-align: center; color: white; padding: 10px; border-radius: 8px; }
+
+        @media (max-width: 900px) {
+            .sidebar { bottom: 0; top: auto; left: 0; width: 100%; height: 60px; flex-direction: row; border-radius: 0; padding: 0; }
+            .sidebar:hover { width: 100%; height: 60px; }
+            .sidebar-header { display: none; }
+            .sidebar ul { flex-direction: row; justify-content: space-around; width: 100%; }
+            .sidebar a .menu-text { display: none; }
+            .sidebar a { padding: 15px; }
+            .main-content { margin-left: 0; padding: 15px; margin-bottom: 70px; }
+            .two-terminals-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- MENU LATÉRAL -->
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <i class="fas fa-database"></i>
+            <span>Big Data TP</span>
+        </div>
+        <ul>
+            <li><a href="#intro"><i class="fas fa-book-open"></i> <span class="menu-text">Résumé du Cours</span></a></li>
+            <li><a href="#setup"><i class="fas fa-terminal"></i> <span class="menu-text">La Règle des 2 Terminaux</span></a></li>
+            <li><a href="#prep"><i class="fas fa-folder-plus"></i> <span class="menu-text">Préparation des Fichiers</span></a></li>
+            <li><a href="#local"><i class="fas fa-laptop-code"></i> <span class="menu-text">Pratique 1 : LOAD LOCAL</span></a></li>
+            <li><a href="#hdfs-pratique"><i class="fas fa-server"></i> <span class="menu-text">Pratique 2 : LOAD HDFS</span></a></li>
+            <li><a href="#partitions"><i class="fas fa-layer-group"></i> <span class="menu-text">Pratique 3 : Partitions</span></a></li>
+        </ul>
+    </nav>
+
+    <div class="main-content">
+        
+        <!-- RÉSUMÉ DU COURS -->
+        <div id="intro" class="glass-card">
+            <h1>Tutoriel Hive & HDFS</h1>
+            <p>Bienvenue dans ce guide de TP complet basé sur votre support de cours. Voici les rappels essentiels avant de coder :</p>
+            
+            <ul class="summary-list">
+                <li><strong>HiveQL vs MapReduce :</strong> Hive traduit vos requêtes SQL en tâches complexes MapReduce. C'est du "Schema-on-read" (on applique le schéma lors de la lecture).</li>
+                <li><strong>Local vs HDFS (Pages 36) :</strong> 
+                    <ul>
+                        <li><code>LOAD DATA <b>LOCAL</b> INPATH</code> : Hive <strong>COPIE</strong> le fichier depuis le système de fichier local Linux du conteneur vers HDFS.</li>
+                        <li><code>LOAD DATA INPATH</code> (sans LOCAL) : Hive <strong>DÉPLACE</strong> le fichier depuis son emplacement HDFS initial vers l'entrepôt Hive (Warehouse).</li>
+                    </ul>
+                </li>
+                <li><strong>Partitions (Pages 45-50) :</strong> Permettent de diviser physiquement les données dans des sous-dossiers HDFS (ex: un dossier par département) pour accélérer considérablement les requêtes.</li>
+            </ul>
+
+            <div style="text-align: center; margin-top: 20px;">
+                <a href="https://github.com/Yanlou/docker-hive" target="_blank" class="github-btn">
+                    <i class="fab fa-github"></i> Dépôt GitHub Officiel Docker-Hive
+                </a>
+            </div>
+        </div>
+
+        <!-- EXPLICATION DES DEUX TERMINAUX -->
+        <div id="setup" class="glass-card">
+            <h2><i class="fas fa-terminal"></i> Pourquoi la prof demande 2 Terminaux ?</h2>
+            <p>C'est une règle d'or en Big Data. Hive et HDFS sont deux systèmes différents qui tournent sur deux machines (conteneurs) différentes de notre cluster :</p>
+
+            <div class="two-terminals-grid">
+                <div class="term-box">
+                    <h4 style="background-color: var(--terminal-1);"><i class="fas fa-database"></i> Terminal 1 : Hive Server</h4>
+                    <p>C'est le "Cerveau SQL". On s'en sert <b>uniquement</b> pour exécuter du code HiveQL (<code>CREATE TABLE</code>, <code>SELECT</code>, <code>LOAD DATA</code>).</p>
+                    <div class="code-container">
+                        <button class="copy-btn" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
+<pre>docker-compose exec hive-server bash
+hive</pre>
+                    </div>
+                    <div class="verification-box" style="margin-top: 10px;">
+                        <i class="fas fa-check-circle"></i> <strong>Résultat :</strong> Vous obtenez le prompt <code>hive></code> pour taper vos requêtes SQL.
+                    </div>
+                </div>
+                <div class="term-box">
+                    <h4 style="background-color: var(--terminal-2);"><i class="fas fa-hdd"></i> Terminal 2 : NameNode</h4>
+                    <p>C'est le "Maître des Fichiers". On s'en sert pour manipuler l'écosystème Hadoop directement (les commandes <code>hdfs dfs -mkdir</code>, <code>-put</code>, <code>-ls</code>).</p>
+                    <div class="code-container">
+                        <button class="copy-btn" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
+<pre>docker-compose exec namenode bash</pre>
+                    </div>
+                    <div class="verification-box" style="margin-top: 10px;">
+                        <i class="fas fa-check-circle"></i> <strong>Résultat :</strong> Vous obtenez un prompt bash classique (ex: <code>root@namenode:/#</code>).
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PRÉPARATION DES FICHIERS -->
+        <div id="prep" class="glass-card">
+            <h2><i class="fas fa-folder-plus"></i> Préparation : Copier SampleData</h2>
+            <p>Avant toute chose, Docker est une bulle isolée. Nous devons injecter notre dossier <code>SampleData</code> (contenant users.dat, employees.csv, etc.) dans la machine locale du serveur Hive.</p>
+
+            <p>Ouvrez un terminal normal sur votre PC/Mac (dans le dossier de votre projet) et tapez :</p>
+            <div class="term-badge term-pc">Terminal Mac/PC</div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
+<pre>docker cp SampleData docker-hive-master-hive-server-1:/opt/hive/examples/</pre>
+            </div>
+            <div class="verification-box">
+                <i class="fas fa-check-circle"></i> <strong>À vérifier :</strong> La commande s'exécute silencieusement (ou affiche un bref résumé de copie). Vous pouvez taper <code>docker exec docker-hive-master-hive-server-1 ls /opt/hive/examples/SampleData</code> pour confirmer que vos fichiers sont bien là.
+            </div>
+            <p><em>Tous nos fichiers sont maintenant disponibles dans le disque local du conteneur Hive !</em></p>
+        </div>
+
+        <!-- PRATIQUE 1 : LOCAL (USERS.DAT) -->
+        <div id="local" class="glass-card">
+            <h2><i class="fas fa-laptop-code"></i> Pratique 1 : Le mode LOCAL (users.dat)</h2>
+            <p>Basé sur la <strong>Page 30 du PDF</strong>. Le fichier <code>users.dat</code> a une particularité : il contient un tableau (Array) pour les enfants, et utilise deux séparateurs différents (<code>|</code> et <code>:</code>).</p>
+
+            <h3>1. Création de la table</h3>
+            <div class="term-badge term-hive">Terminal 1 (hive>)</div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
+<pre>CREATE DATABASE IF NOT EXISTS mydb;
+USE mydb;
+
+CREATE TABLE users (
+    id INT,
+    office_id INT,
+    name STRING,
+    children ARRAY&lt;STRING&gt;
+)
+ROW FORMAT DELIMITED
+FIELDS TERMINATED BY '|'
+COLLECTION ITEMS TERMINATED BY ':'
+STORED AS TEXTFILE;</pre>
+            </div>
+            <div class="verification-box">
+                <i class="fas fa-check-circle"></i> <strong>Résultat :</strong> Hive affiche <code>OK</code> et <code>Time taken: X.XXX seconds</code>. Tapez <code>SHOW TABLES;</code> pour vérifier que la table <b>users</b> apparaît bien dans la liste.
+            </div>
+
+            <h3>2. Chargement LOCAL</h3>
+            <p>On demande à Hive de faire une copie du fichier que l'on vient de pousser avec <code>docker cp</code>.</p>
+            <div class="term-badge term-hive">Terminal 1 (hive>)</div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
+<pre>LOAD DATA LOCAL INPATH '/opt/hive/examples/SampleData/users.dat' OVERWRITE INTO TABLE users;
+
+SELECT * FROM users;</pre>
+            </div>
+            <div class="verification-box">
+                <i class="fas fa-check-circle"></i> <strong>Résultat :</strong> Le chargement affiche <code>OK</code>. Le <code>SELECT</code> va ensuite afficher vos données, avec la colonne des enfants formatée sous forme de tableaux JSON (ex: <code>["James","Liz","Karen"]</code>).
+            </div>
+        </div>
+
+        <!-- PRATIQUE 2 : HDFS -->
+        <div id="hdfs-pratique" class="glass-card">
+            <h2><i class="fas fa-server"></i> Pratique 2 : Le mode HDFS</h2>
+            <p>Ici, nous allons simuler un cas réel : un fichier est déjà sur le système de fichiers distribué Hadoop. Hive doit l'importer en le <b>déplaçant</b>.</p>
+            
+            <h3>1. Placer un fichier dans HDFS</h3>
+            <p>Pour cette étape, on a absolument besoin du deuxième terminal !</p>
+            <div class="term-badge term-namenode">Terminal 2 (NameNode bash)</div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
+<pre>hdfs dfs -mkdir -p /user/data/
+hdfs dfs -put /tmp/users.dat /user/data/users2.dat</pre>
+            </div>
+            <div class="verification-box">
+                <i class="fas fa-check-circle"></i> <strong>À vérifier :</strong> Aucune erreur ne doit s'afficher. Tapez <code>hdfs dfs -ls /user/data/</code> pour confirmer que le fichier <code>users2.dat</code> est bien listé dans l'écosystème Hadoop.
+            </div>
+
+            <h3>2. Charger dans Hive SANS "LOCAL"</h3>
+            <p>On retourne dans Hive. En omettant <code>LOCAL</code>, Hive va aller chercher dans HDFS.</p>
+            <div class="term-badge term-hive">Terminal 1 (hive>)</div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
+<pre>CREATE TABLE users_hdfs LIKE users;
+
+LOAD DATA INPATH '/user/data/users2.dat' OVERWRITE INTO TABLE users_hdfs;</pre>
+            </div>
+            <div class="verification-box">
+                <i class="fas fa-check-circle"></i> <strong>Résultat :</strong> Hive affiche <code>OK</code>. <i>Attention :</i> si vous retournez dans le terminal NameNode et retapez <code>hdfs dfs -ls /user/data/</code>, le fichier aura disparu car il a été déplacé physiquement vers l'entrepôt de Hive !
+            </div>
+        </div>
+
+        <!-- PRATIQUE 3 : PARTITIONS (EMPLOYEES.CSV) -->
+        <div id="partitions" class="glass-card">
+            <h2><i class="fas fa-layer-group"></i> Pratique 3 : Les Partitions Dynamiques</h2>
+            <p>Basé sur les <strong>Pages 45 à 50 du PDF</strong>. C'est l'exercice le plus important pour l'optimisation. Nous allons créer une table non partitionnée, la remplir, puis basculer ses données dans une table partitionnée par "département".</p>
+            
+            <h3>1. Création de la table source (Unpartitioned)</h3>
+            <div class="term-badge term-hive">Terminal 1 (hive>)</div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
+<pre>CREATE EXTERNAL TABLE employees_raw (
+    eid INT, 
+    name STRING, 
+    position STRING, 
+    dept STRING
+) 
+ROW FORMAT DELIMITED FIELDS TERMINATED BY ',';
+
+LOAD DATA LOCAL INPATH '/opt/hive/examples/SampleData/employees.csv' OVERWRITE INTO TABLE employees_raw;</pre>
+            </div>
+            <div class="verification-box">
+                <i class="fas fa-check-circle"></i> <strong>Résultat :</strong> Les données "brutes" sont chargées depuis le PC. Un simple <code>SELECT * FROM employees_raw;</code> doit afficher toutes les lignes de vos employés.
+            </div>
+
+            <h3>2. Création de la table Partitionnée</h3>
+            <p>On indique que la colonne <code>dept</code> va servir à créer les sous-dossiers HDFS.</p>
+            <div class="term-badge term-hive">Terminal 1 (hive>)</div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
+<pre>CREATE EXTERNAL TABLE emp_part (
+    eid INT, 
+    name STRING, 
+    position STRING
+)
+PARTITIONED BY (dept STRING);</pre>
+            </div>
+            <div class="verification-box">
+                <i class="fas fa-check-circle"></i> <strong>À vérifier :</strong> Hive affiche <code>OK</code>. La structure est prête à recevoir les données découpées selon le département.
+            </div>
+
+            <h3>3. Insertion Dynamique des données</h3>
+            <p>On active le mode dynamique, et on transfère les données.</p>
+            <div class="term-badge term-hive">Terminal 1 (hive>)</div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
+<pre>SET hive.exec.dynamic.partition.mode=nonstrict;
+
+INSERT INTO TABLE emp_part PARTITION (dept)
+SELECT eid, name, position, dept FROM employees_raw;
+
+SHOW PARTITIONS emp_part;</pre>
+            </div>
+            <div class="verification-box">
+                <i class="fas fa-check-circle"></i> <strong>Résultat final :</strong> Le processus MapReduce se lance (vous verrez l'évolution des Map et Reduce à l'écran). À la fin, la commande <code>SHOW PARTITIONS</code> doit afficher les dossiers créés : <code>dept=finance</code>, <code>dept=sales</code> et <code>dept=service</code>.
+            </div>
+            <p><em>Explication :</em> La commande finale <code>SHOW PARTITIONS</code> va vous lister les départements créés automatiquement par Hive (sales, service, finance...).</p>
+        </div>
+
+    </div>
+
+    <script>
+        // Fonction pour copier le code de manière stylisée
+        function copyCode(button) {
+            const pre = button.nextElementSibling;
+            const text = pre.innerText;
+            
+            navigator.clipboard.writeText(text).then(() => {
+                const originalHtml = button.innerHTML;
+                button.innerHTML = '<i class="fas fa-check"></i>';
+                button.style.background = '#10b981';
+                button.style.borderColor = '#10b981';
+                
+                setTimeout(() => {
+                    button.innerHTML = originalHtml;
+                    button.style.background = 'rgba(255,255,255,0.1)';
+                    button.style.borderColor = 'rgba(255,255,255,0.2)';
+                }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>
